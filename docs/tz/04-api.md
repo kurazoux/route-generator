@@ -86,13 +86,14 @@ Authorization: Bearer <токен пользователя>
 ## 3. Конфиг как единый объект
 
 - **A-19.** Конфиг (`RouteConfig`) передаётся целиком и в том же виде, что описан
-  в `02-domain.md`: форма, активность, бюджет, веса, ограничения, `seed`. Никаких
-  «параметров режима» рядом с конфигом нет (**P-21**).
+  в `02-domain.md`: форма, активность, бюджет, веса, ограничения, целевой размер
+  сегмента, `seed`. Никаких «параметров режима» рядом с конфигом нет (**P-21**).
 - **A-20.** Один и тот же конфиг используют `generate`, `propose` и `adapt`
   (**P-21**, **P-24**). Инструмент не заводит второй конфиг.
 - **A-21.** Координаты в конфиг не входят: старт, финиш и точка разворота — это
-  якоря документа. Старт задаётся `setStart`, остальные — `insertVia`, `split`,
-  `reanchor` (**I-23**). Поэтому `setConfig` не может двигать маршрут.
+  узлы документа. Старт задаётся `setStart`, финиш — `append`, via —
+  `insertVia` / `split`, любой узел двигает `moveNode` (**I-23**). Поэтому
+  `setConfig` не может двигать маршрут.
 
 ```json
 {
@@ -104,6 +105,7 @@ Authorization: Bearer <токен пользователя>
     "weights": { "water": 0.4, "green": 0.2 }
   },
   "limits": { "maxGradientPct": 12, "avoidBusyRoads": true, "uniqueRoad": false },
+  "segmentation": { "segmentKm": 3 },
   "seed": 42
 }
 ```
@@ -191,10 +193,11 @@ POST /api/v1/documents
     "budget": { "targetKm": 10, "toleranceKm": 2 },
     "preferences": { "preset": "quiet-green", "weights": {} },
     "limits": {},
+    "segmentation": { "segmentKm": null },
     "seed": null
   },
-  "anchors": [],
-  "spans": [],
+  "nodes": [],
+  "segments": [],
   "summary": { "distanceKm": null, "ascentM": null, "coverage": null, "match": null },
   "activeProposals": [],
   "createdAt": "2026-12-12T09:30:00Z",
@@ -202,7 +205,7 @@ POST /api/v1/documents
 }
 ```
 
-- **A-26.** Документ создаётся **пустым**: `anchors = []`, `spans = []`,
+- **A-26.** Документ создаётся **пустым**: `nodes = []`, `segments = []`,
   `revision = 0` (**P-25**, **I-16**). Это сразу запись в БД, а не локальный
   черновик: документ виден в `GET /documents` и переживает перезагрузку. Редактор
   открывается сразу.
@@ -213,7 +216,7 @@ POST /api/v1/documents
 ### 5.3. Чтение, изменение, удаление
 
 - **A-29.** `GET /documents/{id}` возвращает документ **с полной геометрией**
-  промежутков и `activeProposals` (сводка: `id`, `kind`, `expiresAt`).
+  сегментов и `activeProposals` (сводка: `id`, `kind`, `expiresAt`).
 - **A-30.** `PATCH /documents/{id}` меняет только `title`. Любое другое поле —
   `422 invalid_request`; маршрут меняется только командами.
 - **A-31.** `DELETE /documents/{id}` удаляет документ, ревизии и предложения в
@@ -235,7 +238,7 @@ POST /api/v1/documents/{id}/commands
 }
 ```
 
-- **A-33.** Каждая изменяющая операция — команда. Отдельных `PUT /spans` нет
+- **A-33.** Каждая изменяющая операция — команда. Отдельных `PUT /segments` нет
   (**R-6**).
 - **A-34.** `expectedRevision` обязателен. Несовпадение — `409 stale_revision`,
   документ не меняется (**I-6**).
@@ -259,28 +262,31 @@ POST /api/v1/documents/{id}/commands
 | `propose`   | `{ direction?, seed? }`                        | Предложение `segment`                 |
 | `accept`    | `{ proposalId, confirmRemovals? }`             | Документ, `revision + 1`              |
 | `reject`    | `{ proposalId, reason, params? }`              | `{ status: "rejected" }`, без ревизии |
-| `pin`       | `{ spanId }`                                   | Документ, `revision + 1`              |
-| `unpin`     | `{ spanId }`                                   | Документ, `revision + 1`              |
-| `replace`   | `{ spanId, seed? }`                            | Документ, `revision + 1`              |
-| `split`     | `{ spanId, at }`                               | Документ, `revision + 1`              |
-| `insertVia` | `{ spanId, point }`                            | Документ, `revision + 1`              |
-| `reanchor`  | `{ anchorId, point }`                          | Документ, `revision + 1`              |
+| `pin`       | `{ segmentId }`                                | Документ, `revision + 1`              |
+| `unpin`     | `{ segmentId }`                                | Документ, `revision + 1`              |
+| `replace`   | `{ segmentId, seed? }`                         | Документ, `revision + 1`              |
+| `split`     | `{ segmentId, at }`                            | Документ, `revision + 1`              |
+| `insertVia` | `{ segmentId, point }`                         | Документ, `revision + 1`              |
+| `moveNode`  | `{ nodeId, point }`                            | Документ, `revision + 1`              |
+| `merge`     | `{ nodeId }`                                   | Документ, `revision + 1`              |
+| `resegment` | `{ targetKm, segmentIds? }`                    | Документ, `revision + 1`              |
+| `append`    | `{ point }`                                    | Документ, `revision + 1`              |
 | `close`     | `{}`                                           | Документ, `revision + 1`              |
 | `open`      | `{}`                                           | Документ, `revision + 1`              |
 | `adapt`     | `{ context, limits?, preferences? }`           | Предложение `adaptation`              |
 | `revert`    | `{ toRevision }`                               | Документ, `revision + 1`              |
 | `archive`   | `{ archived: true }`                           | Документ, `revision + 1`              |
 
-- **A-39.** `setStart` допустим только пока `spans.length = 0`. После первого
-  промежутка старт двигается через `reanchor`, как любой якорь.
-- **A-40.** `generate` использует конфиг и якоря документа. `seed` в payload —
+- **A-39.** `setStart` допустим только пока `segments.length = 0`. После первого
+  сегмента старт двигается через `moveNode`, как любой узел.
+- **A-40.** `generate` использует конфиг и узлы документа. `seed` в payload —
   только ветка каркаса; в документ он попадает при `apply`, а не при генерации.
 - **A-41.** `generate`, `propose` и `adapt` отменяют предыдущее предложение
   **своего вида** (**I-10**): активным остаётся ровно одно.
 - **A-42.** `apply` на пустом документе заполняет его; на непустом — заменяет
   только `free`-содержимое (**D-9**, **D-10**). `pinned` не меняется.
 - **A-43.** `apply` возвращает `409 confirmation_required`, если удалит
-  промежутки, а `confirmRemovals != true` (**D-11**).
+  сегменты, а `confirmRemovals != true` (**D-11**).
 - **A-44.** `reject` не создаёт ревизию. Причина и параметры сохраняются в
   событиях и влияют на следующий `propose` (**D-7**, **C-32**).
 - **A-45.** `revert` создаёт новую ревизию с содержимым указанной; сама указанная
@@ -333,7 +339,7 @@ POST /documents/doc_01J.../commands
 }
 ```
 
-Ответ — полный документ с `revision = 3` и `spans[].state = "free"`.
+Ответ — полный документ с `revision = 3` и `segments[].state = "free"`.
 
 ## 7. Предложения и каркасы
 
@@ -345,12 +351,12 @@ POST /documents/doc_01J.../commands
   `DELETE /proposals/{id}` отменяет предложение; документ не меняется.
 - **A-49.** Каркас существует только внутри предложения (**D-2**). После
   `apply`, отмены или истечения он недоступен: `404 skeleton_not_found`.
-- **A-50.** `GET /proposals/{id}/skeletons/{skeletonId}` возвращает полную
-  геометрию, разбивку оценки по характеристикам и статистику. Список каркасов
-  в предложении — без геометрии, только контур.
+- **A-50.** `GET /proposals/{id}/skeletons/{skeletonId}` возвращает узлы и
+  сегменты с полной геометрией, разбивку оценки по характеристикам и статистику.
+  Список каркасов в предложении — без геометрии, только контур.
 - **A-51.** Для `segment` предложение содержит `segment` и `forecast`
   (`closureKm`, `retraceKm`, `retraceShare`). Для `adaptation` — `diff` с
-  `beforeKm` / `afterKm` по каждому промежутку.
+  `beforeKm` / `afterKm` по каждому сегменту.
 - **A-52.** `reject` принимает только коды из `02-domain.md` §5. Неизвестный код —
   `422 invalid_request`, а не «отказ без причины» (**D-7**).
 
@@ -368,35 +374,35 @@ unsupported_format`. Ответ содержит `Content-Disposition` с име
 
 ## 9. Ошибки
 
-| Код                     | HTTP | Когда                                        |
-| ----------------------- | ---- | -------------------------------------------- |
-| `auth_required`         | 401  | нет или испорчен токен                       |
-| `session_expired`       | 401  | гостевая сессия истекла                      |
-| `forbidden`             | 403  | действие недоступно роли                     |
-| `rate_limited`          | 429  | превышен лимит запросов                      |
-| `document_not_found`    | 404  | документа нет у владельца                    |
-| `proposal_not_found`    | 404  | предложения нет                              |
-| `skeleton_not_found`    | 404  | каркаса нет в предложении                    |
-| `proposal_expired`      | 410  | срок предложения истёк                       |
-| `invalid_request`       | 422  | тело не соответствует контракту              |
-| `invalid_config`        | 422  | конфиг противоречив                          |
-| `invalid_document`      | 422  | нарушен инвариант документа                  |
-| `start_required`        | 422  | маршрут строится без заданного старта        |
-| `span_unroutable`       | 422  | движок не может построить промежуток         |
-| `closure_infeasible`    | 422  | бюджет не позволяет замкнуть                 |
-| `budget_mismatch`       | 422  | бюджет меньше закреплённого                  |
-| `skeleton_required`     | 422  | `apply` без каркаса                          |
-| `confirmation_required` | 409  | операция удалит промежутки без подтверждения |
-| `pinned_span_conflict`  | 409  | операция требует свободный промежуток        |
-| `document_archived`     | 409  | изменяющая команда над архивом               |
-| `stale_revision`        | 409  | `expectedRevision` устарел                   |
-| `idempotency_conflict`  | 409  | тот же ключ с другим телом                   |
-| `document_empty`        | 409  | экспорт пустого документа                    |
-| `claim_conflict`        | 409  | документы уже перенесены другим аккаунтом    |
-| `unsupported_format`    | 400  | формат экспорта не поддерживается            |
-| `payload_too_large`     | 413  | тело запроса больше лимита                   |
-| `engine_unavailable`    | 503  | движок недоступен                            |
-| `internal_error`        | 500  | непредвиденная ошибка                        |
+| Код                       | HTTP | Когда                                      |
+| ------------------------- | ---- | ------------------------------------------ |
+| `auth_required`           | 401  | нет или испорчен токен                     |
+| `session_expired`         | 401  | гостевая сессия истекла                    |
+| `forbidden`               | 403  | действие недоступно роли                   |
+| `rate_limited`            | 429  | превышен лимит запросов                    |
+| `document_not_found`      | 404  | документа нет у владельца                  |
+| `proposal_not_found`      | 404  | предложения нет                            |
+| `skeleton_not_found`      | 404  | каркаса нет в предложении                  |
+| `proposal_expired`        | 410  | срок предложения истёк                     |
+| `invalid_request`         | 422  | тело не соответствует контракту            |
+| `invalid_config`          | 422  | конфиг противоречив                        |
+| `invalid_document`        | 422  | нарушен инвариант документа                |
+| `start_required`          | 422  | маршрут строится без заданного старта      |
+| `segment_unroutable`      | 422  | движок не может построить сегмент          |
+| `closure_infeasible`      | 422  | бюджет не позволяет замкнуть               |
+| `budget_mismatch`         | 422  | бюджет меньше закреплённого                |
+| `skeleton_required`       | 422  | `apply` без каркаса                        |
+| `confirmation_required`   | 409  | операция удалит сегменты без подтверждения |
+| `pinned_segment_conflict` | 409  | операция требует свободный сегмент         |
+| `document_archived`       | 409  | изменяющая команда над архивом             |
+| `stale_revision`          | 409  | `expectedRevision` устарел                 |
+| `idempotency_conflict`    | 409  | тот же ключ с другим телом                 |
+| `document_empty`          | 409  | экспорт пустого документа                  |
+| `claim_conflict`          | 409  | документы уже перенесены другим аккаунтом  |
+| `unsupported_format`      | 400  | формат экспорта не поддерживается          |
+| `payload_too_large`       | 413  | тело запроса больше лимита                 |
+| `engine_unavailable`      | 503  | движок недоступен                          |
+| `internal_error`          | 500  | непредвиденная ошибка                      |
 
 - **A-57.** Предупреждения не являются ошибками и возвращаются в `warnings`:
   `limit_violation_pinned`, `budget_mismatch`, `retrace_used`, `coverage_low`,

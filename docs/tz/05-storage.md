@@ -65,8 +65,8 @@ owner_id          text not null                -- usr_... | guest_...
 status            text not null                -- draft | archived
 revision          integer not null default 0   -- последняя применённая
 config            jsonb not null               -- RouteConfig целиком
-anchors           jsonb not null               -- упорядоченный массив
-spans             jsonb not null               -- геометрия, статистика, состояние
+nodes             jsonb not null               -- упорядоченные узлы
+segments          jsonb not null               -- геометрия, статистика, состояние
 context           jsonb                        -- погода/сезон на момент адаптации
 sketch            jsonb                        -- план остатка (не ревизия)
 dataset_version   text not null
@@ -81,7 +81,7 @@ archived_at       timestamptz
 - **ST-9.** `config` хранится **одним** `jsonb`, а не набором колонок: иначе
   появляется вторая копия бюджета и весов, которая рано или поздно разойдётся с
   первой (**I-13**, **P-23**). Координаты в `config` не дублируются: старт и
-  финиш живут в `anchors`.
+  финиш живут в `nodes`.
 - **ST-10.** `revision` в строке — единственный источник оптимистичной блокировки:
   `UPDATE ... WHERE id = $1 AND revision = $expected`. Ноль строк —
   `stale_revision` (**A-34**).
@@ -90,8 +90,8 @@ archived_at       timestamptz
   интерфейс хранения при этом не меняется.
 - **ST-12.** `sketch` — транзитный план пошаговой сборки. Он **НЕ** является
   ревизией и **НЕ** влияет на показ готового документа (**C-22**).
-- **ST-13.** Пустой документ хранится так же, как заполненный: `anchors = []`,
-  `spans = []`, `revision = 0`. Отдельной таблицы «черновиков» нет.
+- **ST-13.** Пустой документ хранится так же, как заполненный: `nodes = []`,
+  `segments = []`, `revision = 0`. Отдельной таблицы «черновиков» нет.
 
 Индексы:
 
@@ -152,9 +152,10 @@ cancelled_at   timestamptz
 
 ```text
 proposal_id   text not null references proposals(id) on delete cascade
-skeleton_id  text not null
+skeleton_id   text not null
 idx           integer not null            -- 0..4, стабилен
-geometry      jsonb not null              -- полная геометрия
+nodes         jsonb not null              -- узлы каркаса
+segments      jsonb not null              -- сегменты с полной геометрией
 stats         jsonb not null
 score         jsonb not null              -- match, coverage, breakdown
 forecast      jsonb not null              -- closureKm, retraceKm, retraceShare
@@ -163,9 +164,9 @@ primary key (proposal_id, skeleton_id)
 unique (proposal_id, idx)
 ```
 
-- **ST-22.** Каркасы хранятся с полной геометрией: иначе «Подробнее» и
-  «Экспорт» требовали бы повторного вызова движка, то есть могли бы вернуть
-  **другой каркас**.
+- **ST-22.** Каркасы хранятся полным набором узлов и сегментов с геометрией:
+  иначе «Подробнее» и «Экспорт» требовали бы повторного вызова движка, то есть
+  могли бы вернуть **другой каркас**.
 - **ST-23.** Каркас **НЕ** имеет ревизий и не копируется в `documents`, пока не
   применён (**D-2**, **D-3**). Удаление предложения удаляет каркасы каскадом.
 - **ST-24.** Две одновременные генерации не оставляют двух активных предложений:
