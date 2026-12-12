@@ -1,0 +1,93 @@
+name: route-generator
+
+services:
+  brouter:
+    # `latest` is still v1.7.8 and rejects current rd5 segments (lookup v11);
+    # `nightly` tracks master and matches brouter.de/segments4.
+    image: ghcr.io/abrensch/brouter:nightly
+    environment:
+      # maxRunningTime bounds how long one request may occupy a thread. A stuck
+      # job (for example a Black Sea ferry link) is killed long before a client
+      # gives up, so a single bad plan cannot block the rest of a batch.
+      JAVA_OPTS: "-Xmx512M -DmaxRunningTime=60"
+      # Above the backend's ROUTING_CONCURRENCY: a slot that is briefly over
+      # capacity is a `403 Please, retry later!`, not a crash.
+      MAXTHREADS: "4"
+    ports:
+      - "17777:17777"
+    volumes:
+      - ../data/segments4:/segments4
+    healthcheck:
+      # Real route through Crimea: catches an empty or unreadable segments dir,
+      # not just an open port.
+      test:
+        [
+          "CMD-SHELL",
+          "curl -sf -o /dev/null 'http://127.0.0.1:17777/brouter?lonlats=34.1663,44.4952|34.17,44.50&profile=trekking&format=geojson&alternativeidx=0'",
+        ]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  postgres:
+    # Storage is not wired into the API yet; keep it off by default so the
+    # router has more of the (shared) Docker Desktop memory budget.
+    # `docker compose --profile storage up -d`
+    profiles: ["storage"]
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: routegen
+      POSTGRES_PASSWORD: routegen
+      POSTGRES_DB: routegen
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U routegen -d routegen"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    profiles: ["storage"]
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  back:
+    build:
+      context: ..
+      dockerfile: infra/back.Dockerfile
+    environment:
+      PORT: 3001
+      ROUTING_ENGINE: brouter
+      # Inside the compose network the bundled router is the default. Set
+      # BROUTER_URL to use another instance, e.g. https://brouter.de/brouter.
+      BROUTER_URL: ${BROUTER_URL:-http://brouter:17777/brouter}
+      BROUTER_TIMEOUT_MS: "20000"
+      BROUTER_ATTEMPTS: "3"
+      # Only meaningful with the `storage` profile enabled.
+      DATABASE_URL: postgres://routegen:routegen@postgres:5432/routegen
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "3001:3001"
+    depends_on:
+      brouter:
+        condition: service_healthy
+
+  front:
+    build:
+      context: ..
+      dockerfile: infra/front.Dockerfile
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:3001
+    ports:
+      - "3000:3000"
+    depends_on:
+      - back
+
+volumes:
+  pgdata:
