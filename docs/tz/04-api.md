@@ -112,32 +112,32 @@ Authorization: Bearer <токен пользователя>
 
 ## 4. Ресурсы
 
-| Метод    | Путь                                            | Назначение                                     |
-| -------- | ----------------------------------------------- | ---------------------------------------------- |
-| `POST`   | `/auth/guest`                                   | Гостевая сессия                                |
-| `POST`   | `/auth/register`                                | Регистрация                                    |
-| `POST`   | `/auth/login`                                   | Вход                                           |
-| `POST`   | `/auth/logout`                                  | Выход                                          |
-| `GET`    | `/auth/me`                                      | Текущий владелец и срок сессии                 |
-| `POST`   | `/auth/claim`                                   | Перенос гостевых документов в аккаунт          |
-| `GET`    | `/documents`                                    | Список документов владельца                    |
-| `POST`   | `/documents`                                    | Создать пустой черновик                        |
-| `GET`    | `/documents/{id}`                               | Документ с геометрией и статистикой            |
-| `PATCH`  | `/documents/{id}`                               | Изменить название                              |
-| `DELETE` | `/documents/{id}`                               | Удалить документ и его историю                 |
-| `POST`   | `/documents/{id}/commands`                      | **Единственный** способ изменить маршрут       |
-| `GET`    | `/documents/{id}/revisions`                     | История ревизий (сводка)                       |
-| `GET`    | `/documents/{id}/revisions/{number}`            | Снимок конкретной ревизии                      |
-| `GET`    | `/documents/{id}/export`                        | Экспорт документа                              |
-| `GET`    | `/proposals/{id}`                               | Активное предложение                           |
-| `DELETE` | `/proposals/{id}`                               | Отменить предложение                           |
-| `GET`    | `/proposals/{id}/skeletons/{skeletonId}`        | Каркас с полной геометрией                     |
-| `GET`    | `/proposals/{id}/skeletons/{skeletonId}/export` | Экспорт каркаса до применения                  |
-| `POST`   | `/interpretations`                              | Свободный текст → параметры команды (**AI-1**) |
-| `GET`    | `/capabilities`                                 | Активности, пресеты, лимиты, доступность AI    |
-| `GET`    | `/operations/{id}`                              | Статус фоновой операции                        |
-| `DELETE` | `/operations/{id}`                              | Отмена фоновой операции                        |
-| `GET`    | `/health`, `/ready`                             | Живость и готовность                           |
+| Метод    | Путь                                 | Назначение                                     |
+| -------- | ------------------------------------ | ---------------------------------------------- |
+| `POST`   | `/auth/guest`                        | Гостевая сессия                                |
+| `POST`   | `/auth/register`                     | Регистрация                                    |
+| `POST`   | `/auth/login`                        | Вход                                           |
+| `POST`   | `/auth/logout`                       | Выход                                          |
+| `GET`    | `/auth/me`                           | Текущий владелец и срок сессии                 |
+| `POST`   | `/auth/claim`                        | Перенос гостевых документов в аккаунт          |
+| `GET`    | `/documents`                         | Список документов владельца                    |
+| `POST`   | `/documents`                         | Создать пустой черновик                        |
+| `GET`    | `/documents/{id}`                    | Документ с геометрией и статистикой            |
+| `PATCH`  | `/documents/{id}`                    | Изменить название                              |
+| `DELETE` | `/documents/{id}`                    | Удалить документ и его историю                 |
+| `POST`   | `/documents/{id}/commands`           | **Единственный** способ изменить маршрут       |
+| `GET`    | `/documents/{id}/revisions`          | История ревизий (сводка)                       |
+| `GET`    | `/documents/{id}/revisions/{number}` | Снимок конкретной ревизии                      |
+| `GET`    | `/documents/{id}/export`             | Экспорт документа                              |
+| `GET`    | `/proposals/{id}`                    | Активное предложение                           |
+| `DELETE` | `/proposals/{id}`                    | Отменить предложение                           |
+| `GET`    | `/proposals/{id}/skeleton`           | Каркас с полной геометрией                     |
+| `GET`    | `/proposals/{id}/skeleton/export`    | Экспорт каркаса до применения                  |
+| `POST`   | `/interpretations`                   | Свободный текст → параметры команды (**AI-1**) |
+| `GET`    | `/capabilities`                      | Активности, пресеты, лимиты, доступность AI    |
+| `GET`    | `/operations/{id}`                   | Статус фоновой операции                        |
+| `DELETE` | `/operations/{id}`                   | Отмена фоновой операции                        |
+| `GET`    | `/health`, `/ready`                  | Живость и готовность                           |
 
 ## 5. Документы
 
@@ -234,7 +234,7 @@ POST /api/v1/documents/{id}/commands
   "type": "generate",
   "clientCommandId": "0f8fad5b-...",
   "expectedRevision": 4,
-  "payload": { "variants": 3, "seed": 42 }
+  "payload": { "seed": 42 }
 }
 ```
 
@@ -253,29 +253,29 @@ POST /api/v1/documents/{id}/commands
 
 ### 6.2. Команды
 
-| `type`      | `payload`                                      | Результат                             |
-| ----------- | ---------------------------------------------- | ------------------------------------- |
-| `setStart`  | `{ point }`                                    | Документ, `revision + 1`              |
-| `setConfig` | `{ config }` — частичный `RouteConfig`         | Документ, `revision + 1`              |
-| `generate`  | `{ variants: 1..5, seed? }`                    | Предложение `generation`              |
-| `apply`     | `{ proposalId, skeletonId, confirmRemovals? }` | Документ, `revision + 1`              |
-| `propose`   | `{ direction?, seed? }`                        | Предложение `segment`                 |
-| `accept`    | `{ proposalId, confirmRemovals? }`             | Документ, `revision + 1`              |
-| `reject`    | `{ proposalId, reason, params? }`              | `{ status: "rejected" }`, без ревизии |
-| `pin`       | `{ segmentId }`                                | Документ, `revision + 1`              |
-| `unpin`     | `{ segmentId }`                                | Документ, `revision + 1`              |
-| `replace`   | `{ segmentId, seed? }`                         | Документ, `revision + 1`              |
-| `split`     | `{ segmentId, at }`                            | Документ, `revision + 1`              |
-| `insertVia` | `{ segmentId, point }`                         | Документ, `revision + 1`              |
-| `moveNode`  | `{ nodeId, point }`                            | Документ, `revision + 1`              |
-| `merge`     | `{ nodeId }`                                   | Документ, `revision + 1`              |
-| `resegment` | `{ targetKm, segmentIds? }`                    | Документ, `revision + 1`              |
-| `append`    | `{ point }`                                    | Документ, `revision + 1`              |
-| `close`     | `{}`                                           | Документ, `revision + 1`              |
-| `open`      | `{}`                                           | Документ, `revision + 1`              |
-| `adapt`     | `{ context, limits?, preferences? }`           | Предложение `adaptation`              |
-| `revert`    | `{ toRevision }`                               | Документ, `revision + 1`              |
-| `archive`   | `{ archived: true }`                           | Документ, `revision + 1`              |
+| `type`      | `payload`                              | Результат                             |
+| ----------- | -------------------------------------- | ------------------------------------- |
+| `setStart`  | `{ point }`                            | Документ, `revision + 1`              |
+| `setConfig` | `{ config }` — частичный `RouteConfig` | Документ, `revision + 1`              |
+| `generate`  | `{ seed? }`                            | Предложение `generation`              |
+| `apply`     | `{ proposalId, confirmRemovals? }`     | Документ, `revision + 1`              |
+| `propose`   | `{ direction?, seed? }`                | Предложение `segment`                 |
+| `accept`    | `{ proposalId, confirmRemovals? }`     | Документ, `revision + 1`              |
+| `reject`    | `{ proposalId, reason, params? }`      | `{ status: "rejected" }`, без ревизии |
+| `pin`       | `{ segmentId }`                        | Документ, `revision + 1`              |
+| `unpin`     | `{ segmentId }`                        | Документ, `revision + 1`              |
+| `replace`   | `{ segmentId, seed? }`                 | Документ, `revision + 1`              |
+| `split`     | `{ segmentId, at }`                    | Документ, `revision + 1`              |
+| `insertVia` | `{ segmentId, point }`                 | Документ, `revision + 1`              |
+| `moveNode`  | `{ nodeId, point }`                    | Документ, `revision + 1`              |
+| `merge`     | `{ nodeId }`                           | Документ, `revision + 1`              |
+| `resegment` | `{ targetKm, segmentIds? }`            | Документ, `revision + 1`              |
+| `append`    | `{ point }`                            | Документ, `revision + 1`              |
+| `close`     | `{}`                                   | Документ, `revision + 1`              |
+| `open`      | `{}`                                   | Документ, `revision + 1`              |
+| `adapt`     | `{ context, limits?, preferences? }`   | Предложение `adaptation`              |
+| `revert`    | `{ toRevision }`                       | Документ, `revision + 1`              |
+| `archive`   | `{ archived: true }`                   | Документ, `revision + 1`              |
 
 - **A-39.** `setStart` допустим только пока `segments.length = 0`. После первого
   сегмента старт двигается через `moveNode`, как любой узел.
@@ -300,7 +300,7 @@ POST /documents/doc_01J.../commands
   "type": "generate",
   "clientCommandId": "cmd-1",
   "expectedRevision": 2,
-  "payload": { "variants": 3 }
+  "payload": { "seed": 42 }
 }
 ```
 
@@ -313,18 +313,15 @@ POST /documents/doc_01J.../commands
     "baseRevision": 2,
     "expiresAt": "2026-12-12T10:00:00Z",
     "warnings": [],
-    "skeletons": [
-      {
-        "id": "skel_01J...",
-        "index": 0,
-        "title": "Loop · 12.1 км",
-        "seed": 42,
-        "stats": { "distanceKm": 12.1, "ascentM": 340, "pavedShare": 0.72 },
-        "score": { "match": 0.81, "coverage": 0.93 },
-        "forecast": { "closureKm": 0, "retraceKm": 0, "retraceShare": 0 },
-        "actions": ["details", "apply", "export"]
-      }
-    ]
+    "skeleton": {
+      "id": "skel_01J...",
+      "title": "Loop · 12.1 км",
+      "seed": 42,
+      "stats": { "distanceKm": 12.1, "ascentM": 340, "pavedShare": 0.72 },
+      "score": { "match": 0.81, "coverage": 0.93 },
+      "forecast": { "closureKm": 0, "retraceKm": 0, "retraceShare": 0 },
+      "actions": ["details", "apply", "export"]
+    }
   }
 }
 ```
@@ -335,13 +332,13 @@ POST /documents/doc_01J.../commands
   "type": "apply",
   "clientCommandId": "cmd-2",
   "expectedRevision": 2,
-  "payload": { "proposalId": "prop_01J...", "skeletonId": "skel_01J..." }
+  "payload": { "proposalId": "prop_01J..." }
 }
 ```
 
 Ответ — полный документ с `revision = 3` и `segments[].state = "free"`.
 
-## 7. Предложения и каркасы
+## 7. Предложения и каркас
 
 - **A-46.** Предложение живёт 30 минут (**P-47**). Обращение к истёкшему —
   `410 proposal_expired`, а не «молча пересчитаем».
@@ -351,9 +348,10 @@ POST /documents/doc_01J.../commands
   `DELETE /proposals/{id}` отменяет предложение; документ не меняется.
 - **A-49.** Каркас существует только внутри предложения (**D-2**). После
   `apply`, отмены или истечения он недоступен: `404 skeleton_not_found`.
-- **A-50.** `GET /proposals/{id}/skeletons/{skeletonId}` возвращает узлы и
-  сегменты с полной геометрией, разбивку оценки по характеристикам и статистику.
-  Список каркасов в предложении — без геометрии, только контур.
+- **A-50.** Предложение `generation` содержит **один** каркас. Сводка каркаса в
+  предложении — без геометрии, только контур. `GET /proposals/{id}/skeleton`
+  возвращает узлы и сегменты с полной геометрией, разбивку оценки по
+  характеристикам и статистику.
 - **A-51.** Для `segment` предложение содержит `segment` и `forecast`
   (`closureKm`, `retraceKm`, `retraceShare`). Для `adaptation` — `diff` с
   `beforeKm` / `afterKm` по каждому сегменту.
@@ -364,9 +362,8 @@ POST /documents/doc_01J.../commands
 
 - **A-53.** `GET /documents/{id}/export?format=gpx|geojson` сериализует
   **сохранённую** геометрию и **не** вызывает движок (**P-32**, **R-11**).
-- **A-54.** `GET /proposals/{id}/skeletons/{skeletonId}/export?format=...`
-  экспортирует каркас **до применения**. Это не создаёт ревизию и не меняет
-  документ.
+- **A-54.** `GET /proposals/{id}/skeleton/export?format=...` экспортирует каркас
+  **до применения**. Это не создаёт ревизию и не меняет документ.
 - **A-55.** Формат по умолчанию — `gpx`; неизвестный формат — `400
 unsupported_format`. Ответ содержит `Content-Disposition` с именем файла.
 - **A-56.** Экспорт пустого документа — `409 document_empty`, а не файл с нулевой
@@ -391,7 +388,6 @@ unsupported_format`. Ответ содержит `Content-Disposition` с име
 | `segment_unroutable`      | 422  | движок не может построить сегмент          |
 | `closure_infeasible`      | 422  | бюджет не позволяет замкнуть               |
 | `budget_mismatch`         | 422  | бюджет меньше закреплённого                |
-| `skeleton_required`       | 422  | `apply` без каркаса                        |
 | `confirmation_required`   | 409  | операция удалит сегменты без подтверждения |
 | `pinned_segment_conflict` | 409  | операция требует свободный сегмент         |
 | `document_archived`       | 409  | изменяющая команда над архивом             |
