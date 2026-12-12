@@ -102,10 +102,7 @@ function endpointDrift(a: readonly RouteLeg[], b: readonly RouteLeg[]): number {
 
     worst = Math.max(
       worst,
-      haversineMeters(
-        { lat: left[1], lon: left[0] },
-        { lat: right[1], lon: right[0] },
-      ),
+      haversineMeters({ lat: left[1], lon: left[0] }, { lat: right[1], lon: right[0] }),
     );
   }
 
@@ -119,7 +116,9 @@ async function main(): Promise<void> {
   }
 
   const points = [plan.request.from, ...plan.request.via, plan.request.to];
-  console.log(`план ${plan.id}: ${points.length - 1} участков, ${plan.request.via.length} via`);
+  console.log(
+    `план ${plan.id}: ${points.length - 1} участков, ${plan.request.via.length} via`,
+  );
 
   // 0. Whole plan in one multi-via request, as the batch mode does it today.
   const wholeStartedAt = performance.now();
