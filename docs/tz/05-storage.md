@@ -65,10 +65,10 @@ owner_id          text not null                -- usr_... | guest_...
 status            text not null                -- draft | archived
 revision          integer not null default 0   -- последняя применённая
 config            jsonb not null               -- RouteConfig целиком
-nodes             jsonb not null               -- упорядоченные узлы
-segments          jsonb not null               -- геометрия, статистика, состояние
-context           jsonb                        -- погода/сезон на момент адаптации
-sketch            jsonb                        -- план остатка (не ревизия)
+start_node_id     text                         -- null или id узла
+nodes             jsonb not null               -- узлы, порядок не значим
+segments          jsonb not null               -- рёбра: геометрия, статистика, оценка
+required_points   jsonb not null default '[]'  -- обязательные точки, не узлы
 dataset_version   text not null
 engine_version    text not null
 profile_version   text not null
@@ -79,19 +79,26 @@ archived_at       timestamptz
 ```
 
 - **ST-9.** `config` хранится **одним** `jsonb`, а не набором колонок: иначе
-  появляется вторая копия бюджета и весов, которая рано или поздно разойдётся с
-  первой (**I-13**, **P-23**). Координаты в `config` не дублируются: старт и
-  финиш живут в `nodes`.
+  появляется вторая копия цели и весов, которая рано или поздно разойдётся с
+  первой (**I-13**, **P-23**). Координаты в `config` не дублируются.
 - **ST-10.** `revision` в строке — единственный источник оптимистичной блокировки:
   `UPDATE ... WHERE id = $1 AND revision = $expected`. Ноль строк —
   `stale_revision` (**A-34**).
 - **ST-11.** Геометрия хранится как массив `[lon, lat]` с 6 знаками. При p95
   размере документа > 1 МБ геометрия переезжает в `bytea` с дельта-кодированием,
   интерфейс хранения при этом не меняется.
-- **ST-12.** `sketch` — транзитный план пошаговой сборки. Он **НЕ** является
-  ревизией и **НЕ** влияет на показ готового документа (**C-22**).
 - **ST-13.** Пустой документ хранится так же, как заполненный: `nodes = []`,
-  `segments = []`, `revision = 0`. Отдельной таблицы «черновиков» нет.
+  `segments = []`, `required_points = '[]'`, `start_node_id = null`,
+  `revision = 0`. Отдельной таблицы «черновиков» нет.
+- **ST-43.** `required_points` — `jsonb`-массив в документе, а не отдельная
+  таблица: точек единицы, они меняются вместе с документом и должны попадать в
+  ревизию одним снимком (**I-40**).
+- **ST-44.** `start_node_id` — отдельная колонка, а не вычисление из `nodes`:
+  старт нужен для проверки полноты (**I-34**) и переживает перезапуск без
+  эвристик. Ссылочная целостность проверяется в транзакции команды.
+- **ST-45.** Ни `routeState`, ни покрытие обязательных точек не хранятся: это
+  вычисляемые величины (**A-68**, **C-52**). Иначе появится третья копия истины,
+  которая разойдётся с геометрией после первого же `deleteSegment`.
 
 Индексы:
 
@@ -118,7 +125,7 @@ primary key (document_id, number)
 - **ST-16.** Ревизия пишется в **той же транзакции**, что и обновление
   `documents`. Иначе возможен документ без ревизии, то есть без undo.
 - **ST-17.** `operation` хранит тип и параметры команды, но не свободный текст
-  пользователя. Причины отказа — коды из `02-domain.md` §5.
+  пользователя.
 
 ### 2.5. `proposals`
 
@@ -126,10 +133,10 @@ primary key (document_id, number)
 id             text primary key
 document_id    text not null references documents(id) on delete cascade
 base_revision  integer not null
-kind           text not null            -- generation | segment | adaptation
+kind           text not null            -- propose | generate | connect
 config         jsonb not null           -- конфиг, с которым построено
-segment        jsonb                    -- для kind = segment
-diff           jsonb                    -- изменения относительно base_revision
+append         jsonb not null           -- id новых узлов и сегментов; геометрия — в skeleton
+coverage       jsonb not null           -- покрытые и недостижимые точки
 warnings       jsonb not null
 created_at     timestamptz not null
 expires_at     timestamptz not null
@@ -138,26 +145,30 @@ cancelled_at   timestamptz
 
 - **ST-18.** Предложение **НЕ** является ревизией (**D-1**) и удаляется по
   `expires_at` (30 минут, **A-46**) без следа в истории.
-- **ST-19.** `base_revision` проверяется при `apply`/`accept`: если документ ушёл
-  вперёд, предложение отклоняется `409 stale_revision`, а не «донакатывается».
+- **ST-19.** `base_revision` проверяется при `apply`: если документ ушёл вперёд,
+  предложение отклоняется `409 stale_revision`, а не «донакатывается».
 - **ST-20.** Активное предложение каждого вида — не более одного
   (**I-10**). Это обеспечивается частичным уникальным индексом
   `(document_id, kind) where cancelled_at is null`: истёкшие помечаются
-  отменёнными фоновой задачей до вставки новой. Новая генерация в одной
-  транзакции отменяет предыдущую и вставляет новую (**A-41**, **ST-24**).
+  отменёнными фоновой задачей до вставки новой. Новый прогон в одной
+  транзакции отменяет предыдущее предложение того же вида и вставляет новое
+  (**A-41**, **ST-24**).
 - **ST-21.** `config` предложения фиксируется: применение не пересчитывает
   маршрут по изменившемуся конфигу.
+- **ST-46.** `append` хранит **состав** добавляемого: идентификаторы новых узлов
+  и сегментов; полная геометрия — в `proposal_skeleton` (**ST-22**). Это не две
+  копии геометрии. Применить дважды нельзя, но и «потерять существующее» нечем.
 
 ### 2.6. `proposal_skeleton`
 
 ```text
 proposal_id   text primary key references proposals(id) on delete cascade
 skeleton_id   text not null unique
-nodes         jsonb not null              -- узлы каркаса
+nodes         jsonb not null              -- новые узлы каркаса
 segments      jsonb not null              -- сегменты с полной геометрией
 stats         jsonb not null
 score         jsonb not null              -- match, coverage, breakdown
-forecast      jsonb not null              -- closureKm, retraceKm, retraceShare
+forecast      jsonb not null              -- targetDeltaKm, closureKm, retraceKm, retraceShare
 seed          bigint not null
 ```
 
@@ -166,9 +177,9 @@ seed          bigint not null
   могли бы вернуть **другой каркас**.
 - **ST-23.** Каркас **НЕ** имеет ревизий и не копируется в `documents`, пока не
   применён (**D-2**, **D-3**). Удаление предложения удаляет каркас каскадом.
-- **ST-24.** Две одновременные генерации не оставляют двух активных предложений:
-  транзакция сериализуется на документе, старая помечается `cancelled_at`,
-  новая вставляется. Полузаменённого каркаса не существует.
+- **ST-24.** Два одновременных прогона одного вида не оставляют двух активных
+  предложений: транзакция сериализуется на документе, старое помечается
+  `cancelled_at`, новое вставляется. Полузаменённого каркаса не существует.
 
 ### 2.7. `document_events`
 
@@ -176,9 +187,8 @@ seed          bigint not null
 id             bigserial primary key
 document_id    text                     -- может быть null после удаления
 owner_id       text not null
-event          text not null            -- created | generated | applied | ...
-kind           text                     -- generation | segment | adaptation
-reason_code    text                     -- для reject
+event          text not null            -- created | generated | applied | deleted | ...
+kind           text                     -- propose | generate | connect
 payload        jsonb not null           -- числа и коды, без текста
 created_at     timestamptz not null
 ```
@@ -237,9 +247,12 @@ expires_at     timestamptz not null
 - **ST-33.** События аналитики обезличиваются: `owner_id` заменяется на
   `anon_<hash>` при удалении пользователя или сессии, `document_id` может стать
   `null`.
-- **ST-34.** `apply`/`accept` проверяют предложение и документ в одной
-  транзакции: между чтением `base_revision` и записью ревизии никто не может
-  вклиниться.
+- **ST-34.** `apply` проверяет предложение и документ в одной транзакции: между
+  чтением `base_revision` и записью ревизии никто не может вклиниться.
+- **ST-47.** `apply` добавляет узлы и сегменты каркаса, не перечитывая
+  существующую геометрию, и проверяет структурные инварианты до коммита
+  (**D-10**, **I-1**). Если проверка не проходит — предложение отменяется, а
+  документ остаётся прежним.
 
 ## 4. TTL и удержание
 
