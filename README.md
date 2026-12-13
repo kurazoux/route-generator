@@ -5,9 +5,12 @@
 четырьмя инструментами и в любой момент видит, как маршрут соотносится с целью.
 
 > **Статус.** Спецификация v0.3 принята. Код v0.1 (генератор «выбери из
-> трёх») удалён из `main` и остаётся в истории Git. В репозитории — пустой
-> каркас: NestJS с `/health` и заглушка списка документов. Новые модули пишутся
-> по [`docs/tz`](docs/tz/README.md), порядок работ —
+> трёх») удалён из `main` и остаётся в истории Git. В репозитории — каркас
+> backend (`/health`) и **статический UX-прототип** frontend по
+> [`docs/tz/07-ux.md`](docs/tz/07-ux.md): список документов, редактор с четырьмя
+> инструментами и экран цели. Прототип без API, расчётов и хранения; он
+> заменяется реализацией по срезам. Новые модули пишутся по
+> [`docs/tz`](docs/tz/README.md), порядок работ —
 > [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md).
 
 ## Что это
@@ -55,7 +58,9 @@ back/                 # NestJS
     main.ts
     health/           # liveness
 front/                # Next.js
-  app/                # layout и заглушка списка документов
+  app/                # список, /documents/[id], /documents/[id]/settings
+  components/
+    prototype/        # статический UX-прототип: карта, панели, экран цели
 docs/tz/              # актуальное ТЗ
 infra/                # docker-compose и Dockerfile
 scripts/              # пайплайн данных OSM → граф → тайлы
@@ -81,6 +86,11 @@ Postgres и BRouter. Запуск приложений:
 pnpm --filter @route-gen/back dev    # http://localhost:3001
 pnpm --filter @route-gen/front dev   # http://localhost:3000
 ```
+
+Прототип открывается на `/`; дальше — карточка документа, редактор и экран
+цели: `/documents/yalta-loop`, `/documents/livadia-gaspra` (разрыв),
+`/documents/new` (пустой) и `/documents/yalta-loop/settings`. Все данные и
+геометрия на карте — макет; клики меняют только состояние прототипа.
 
 ### Инфраструктура
 
