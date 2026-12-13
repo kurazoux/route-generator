@@ -63,7 +63,7 @@ claimed_at     timestamptz
 id                text primary key             -- doc_<ulid>
 owner_id          text not null                -- usr_... | guest_...
 revision          integer not null default 0   -- последняя применённая
-config            jsonb not null               -- RouteConfig: profile + target
+config            jsonb not null               -- RouteConfig целиком
 start_node_id     text                         -- null или id узла
 nodes             jsonb not null               -- узлы, порядок не значим
 segment_ids       text[] not null default '{}' -- текущие сегменты; геометрия — в document_segments
@@ -78,11 +78,8 @@ updated_at        timestamptz not null
 ```
 
 - **ST-9.** `config` хранится **одним** `jsonb`, а не набором колонок: иначе
-  появляется вторая копия профиля, цели и весов, которая рано или поздно
-  разойдётся с первой (**I-13**, **P-23**). Координаты в `config` не дублируются.
-- **ST-54.** `profile` меняется редко, `target` — перед инструментом. Оба лежат в
-  одном `config` и входят в манифест ревизии, поэтому применённая цель
-  восстанавливается вместе с документом (**I-42**).
+  появляется вторая копия цели и весов, которая рано или поздно разойдётся с
+  первой (**I-13**, **P-23**). Координаты в `config` не дублируются.
 - **ST-10.** `revision` в строке — единственный источник оптимистичной блокировки:
   `UPDATE ... WHERE id = $1 AND revision = $expected`. Ноль строк —
   `stale_revision` (**A-34**).

@@ -85,31 +85,27 @@ Authorization: Bearer <токен пользователя>
 
 ## 3. Конфиг как цель
 
-- **A-19.** Конфиг (`RouteConfig`) состоит из `profile` и `target` и передаётся в
-  том же виде, что описан в `02-domain.md`. `profile` — активность, пресет (веса),
-  ограничения, шаг, `seed`; `target` — форма, длина, допуск. Никаких «параметров
-  режима» рядом с конфигом нет (**P-21**).
-- **A-20.** Один и тот же `profile` используют `generate`, `propose` и `connect`
-  (**P-21**, **P-24**). Цель запуска может отличаться и передаётся вместе с
-  командой (**A-73**).
+- **A-19.** Конфиг (`RouteConfig`) передаётся целиком и в том же виде, что описан
+  в `02-domain.md`: активность, цель, веса, ограничения, `seed`. Никаких
+  «параметров режима» рядом с конфигом нет (**P-21**).
+- **A-20.** Один и тот же конфиг используют `generate`, `propose` и `connect`
+  (**P-21**, **P-24**). Инструмент не заводит второй конфиг.
 - **A-21.** Координат в конфиге нет: старт, узлы и обязательные точки задаются
   командами документа. Поэтому `setConfig` не может двигать маршрут (**P-22**).
 
 ```json
 {
-  "profile": {
-    "activity": "walk",
-    "weights": { "quiet": 0.4, "green": 0.3 },
-    "constraints": { "maxGradientPct": 12, "forbidFerries": true },
-    "stepKm": 2,
-    "maxSegments": null,
-    "seed": 42
-  },
+  "activity": "walk",
   "target": {
     "shape": "loop",
     "distanceKm": 8,
-    "toleranceKm": 1
-  }
+    "toleranceKm": 1,
+    "maxSegments": null,
+    "stepKm": 2
+  },
+  "weights": { "quiet": 0.4, "green": 0.3 },
+  "constraints": { "maxGradientPct": 12, "forbidFerries": true },
+  "seed": 42
 }
 ```
 
@@ -194,19 +190,17 @@ POST /api/v1/documents
   "title": null,
   "revision": 0,
   "config": {
-    "profile": {
-      "activity": "walk",
-      "weights": {},
-      "constraints": {},
-      "stepKm": 2.5,
-      "maxSegments": 6,
-      "seed": null
-    },
+    "activity": "walk",
     "target": {
       "shape": "loop",
       "distanceKm": null,
-      "toleranceKm": null
-    }
+      "toleranceKm": null,
+      "maxSegments": 6,
+      "stepKm": 2.5
+    },
+    "weights": {},
+    "constraints": {},
+    "seed": null
   },
   "startNodeId": null,
   "nodes": [],
@@ -277,27 +271,26 @@ POST /api/v1/documents/{id}/commands
 
 ### 6.2. Команды
 
-| `type`                | `payload`                                   | Результат                |
-| --------------------- | ------------------------------------------- | ------------------------ |
-| `addNode`             | `{ point }`                                 | Документ, `revision + 1` |
-| `moveNode`            | `{ nodeId, point, confirm? }`               | Документ, `revision + 1` |
-| `deleteNode`          | `{ nodeId, confirm? }`                      | Документ, `revision + 1` |
-| `deleteSegment`       | `{ segmentId }`                             | Документ, `revision + 1` |
-| `addRequiredPoint`    | `{ point, label? }`                         | Документ, `revision + 1` |
-| `moveRequiredPoint`   | `{ id, point }`                             | Документ, `revision + 1` |
-| `deleteRequiredPoint` | `{ id }`                                    | Документ, `revision + 1` |
-| `setConfig`           | `{ config }` — частичный `RouteConfig`      | Документ, `revision + 1` |
-| `generate`            | `{ fromNodeId?, seed?, target? }`           | Предложение `generate`   |
-| `propose`             | `{ fromNodeId?, segments, seed?, target? }` | Предложение `propose`    |
-| `connect`             | `{ fromNodeId, toNodeId, seed?, target? }`  | Предложение `connect`    |
-| `apply`               | `{ proposalId }`                            | Документ, `revision + 1` |
-| `revert`              | `{ toRevision }`                            | Документ, `revision + 1` |
+| `type`                | `payload`                              | Результат                |
+| --------------------- | -------------------------------------- | ------------------------ |
+| `addNode`             | `{ point }`                            | Документ, `revision + 1` |
+| `moveNode`            | `{ nodeId, point, confirm? }`          | Документ, `revision + 1` |
+| `deleteNode`          | `{ nodeId, confirm? }`                 | Документ, `revision + 1` |
+| `deleteSegment`       | `{ segmentId }`                        | Документ, `revision + 1` |
+| `addRequiredPoint`    | `{ point, label? }`                    | Документ, `revision + 1` |
+| `moveRequiredPoint`   | `{ id, point }`                        | Документ, `revision + 1` |
+| `deleteRequiredPoint` | `{ id }`                               | Документ, `revision + 1` |
+| `setConfig`           | `{ config }` — частичный `RouteConfig` | Документ, `revision + 1` |
+| `generate`            | `{ fromNodeId?, seed? }`               | Предложение `generate`   |
+| `propose`             | `{ fromNodeId?, segments, seed? }`     | Предложение `propose`    |
+| `connect`             | `{ fromNodeId, toNodeId, seed? }`      | Предложение `connect`    |
+| `apply`               | `{ proposalId }`                       | Документ, `revision + 1` |
+| `revert`              | `{ toRevision }`                       | Документ, `revision + 1` |
 
 - **A-39.** `addNode` на пустом документе задаёт старт. На непустом добавляет узел
   без сегментов; он становится доступным концом для `connect`.
-- **A-40.** `generate` использует профиль и документ. `seed` и `target` в payload —
-  только для этого прогона; в конфиг документа они попадают при `apply`, а не при
-  генерации.
+- **A-40.** `generate` использует конфиг и документ. `seed` в payload — только
+  ветка каркаса; в конфиг документа он попадает при `apply`, а не при генерации.
 - **A-41.** `generate`, `propose` и `connect` отменяют предыдущее предложение
   **своего вида** (**I-10**): активным остаётся ровно одно.
 - **A-42.** `apply` **добавляет** узлы и сегменты каркаса; существующие сущности
@@ -319,10 +312,6 @@ POST /api/v1/documents/{id}/commands
 - **A-72.** `generate` и `propose` при разрыве — `422 route_disconnected`, на
   замкнутом кольце — `409 route_closed`, при достигнутой цели —
   `409 target_reached`.
-- **A-73.** `generate`, `propose` и `connect` принимают необязательный `target`
-  (`shape`, `distanceKm`, `toleranceKm`). Он действует на этот прогон; `apply`
-  фиксирует применённую цель в новой ревизии вместе с каркасом. Без `target`
-  используется цель документа (**I-42**, **P-62**).
 
 ### 6.3. Пример: генерация и применение
 
@@ -456,7 +445,7 @@ POST /documents/doc_01J.../commands
 | `start_required`             | 422  | маршрут строится без заданного старта      |
 | `route_disconnected`         | 422  | сегменты не в одной компоненте со стартом  |
 | `node_not_end`               | 422  | выбранный узел не является концом          |
-| `target_required`            | 422  | нет ни длины, ни `profile.maxSegments`     |
+| `target_required`            | 422  | нет ни длины, ни `maxSegments`             |
 | `segment_unroutable`         | 422  | движок не может построить участок          |
 | `required_point_unreachable` | 422  | обязательная точка недостижима             |
 | `closure_infeasible`         | 422  | бюджет не позволяет замкнуть               |
