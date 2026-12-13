@@ -190,7 +190,7 @@ export default function HomePage() {
         </section>
 
         <p className="prototype-note">
-          Это статический UX-прототип по ТЗ v0.3. Данные и карта — макет; логики, API и
+          Это статический UX-прототип по ТЗ v0.4. Данные и карта — макет; логики, API и
           расчётов здесь нет.
         </p>
       </main>

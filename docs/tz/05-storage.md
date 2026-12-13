@@ -66,7 +66,8 @@ revision          integer not null default 0   -- последняя приме�
 config            jsonb not null               -- RouteConfig целиком
 start_node_id     text                         -- null или id узла
 nodes             jsonb not null               -- узлы, порядок не значим
-segments          jsonb not null               -- рёбра: геометрия, статистика, оценка
+segment_ids       text[] not null default '{}' -- текущие сегменты; геометрия — в document_segments
+segment_scores    jsonb not null default '{}'  -- segmentId -> score на текущий конфиг
 required_points   jsonb not null default '[]'  -- обязательные точки, не узлы
 dataset_version   text not null
 engine_version    text not null
@@ -82,12 +83,13 @@ updated_at        timestamptz not null
 - **ST-10.** `revision` в строке — единственный источник оптимистичной блокировки:
   `UPDATE ... WHERE id = $1 AND revision = $expected`. Ноль строк —
   `stale_revision` (**A-34**).
-- **ST-11.** Геометрия хранится как массив `[lon, lat]` с 6 знаками. При p95
-  размере документа > 1 МБ геометрия переезжает в `bytea` с дельта-кодированием,
-  интерфейс хранения при этом не меняется.
+- **ST-11.** Геометрия сегмента хранится в `document_segments` как массив
+  `[lon, lat]` с 6 знаками. При p95 размере документа > 1 МБ геометрия
+  переезжает в `bytea` с дельта-кодированием, интерфейс хранения при этом не
+  меняется.
 - **ST-13.** Пустой документ хранится так же, как заполненный: `nodes = []`,
-  `segments = []`, `required_points = '[]'`, `start_node_id = null`,
-  `revision = 0`.
+  `segment_ids = '{}'`, `segment_scores = '{}'`, `required_points = '[]'`,
+  `start_node_id = null`, `revision = 0`.
 - **ST-43.** `required_points` — `jsonb`-массив в документе, а не отдельная
   таблица: точек единицы, они меняются вместе с документом и должны попадать в
   ревизию одним снимком (**I-40**).
@@ -102,12 +104,46 @@ updated_at        timestamptz not null
 
 - `(owner_id, updated_at desc)` — список документов (**A-25**).
 
-### 2.4. `document_revisions`
+### 2.4. `document_segments`
+
+```text
+segment_id    text primary key             -- seg_<ulid>
+document_id   text not null references documents(id) on delete cascade
+geometry      jsonb not null               -- [lon, lat], 6 знаков
+stats         jsonb not null               -- длина, время, набор, покрытие, ...
+engine_meta   jsonb not null               -- профиль, alternativeIdx
+created_at    timestamptz not null
+```
+
+- **ST-48.** Строка сегмента создаётся один раз при `apply` и больше не
+  обновляется: геометрия, статистика и `engine_meta` применённого сегмента
+  неизменяемы (**I-5**). Удаление сегмента убирает его id из текущего документа и
+  новых ревизий, но не удаляет строку: на неё продолжают ссылаться старые ревизии.
+- **ST-49.** `documents.segment_ids`/`segment_scores` и
+  `document_revisions.snapshot` хранят только манифест: id сегментов и их оценки.
+  Чтение текущего документа и ревизии собирает полный документ join'ом с
+  `document_segments`. Это не дифф и не цепочка патчей: каждая ревизия
+  самодостаточна через ссылки.
+- **ST-50.** `document_segments` живёт вместе с документом: удаление документа
+  удаляет сегменты и ревизии каскадом. Пока история не ограничена, отдельной
+  сборки мусора для сегментов нет: сегмент нельзя удалить, пока на него
+  ссылается хотя бы одна ревизия.
+- **ST-51.** Индекс `(document_id)` нужен для материализации документа. Так как
+  `segment_ids` — массив, ссылочная целостность проверяется в транзакции команды:
+  все id принадлежат документу и существуют в `document_segments`.
+- **ST-52.** `geometry` — отдельная колонка, а не часть общего `jsonb`: список и
+  агрегаты читают `stats`, не детостируя геометрию (**T-34**).
+- **ST-53.** `setConfig` создаёт новый манифест с пересчитанными
+  `segment_scores`, но не добавляет строк в `document_segments`: веса меняют
+  оценку, не геометрию (**I-25**, **C-47**).
+
+### 2.5. `document_revisions`
 
 ```text
 document_id   text not null references documents(id) on delete cascade
 number        integer not null
-snapshot      jsonb not null        -- полный документ на момент ревизии
+snapshot      jsonb not null        -- манифест: nodes, config, required_points,
+                                    -- start_node_id, segment_ids[], segment_scores{}
 operation     jsonb not null        -- {type, params, proposalId}
 actor_id      text not null
 created_at    timestamptz not null
@@ -116,14 +152,18 @@ primary key (document_id, number)
 
 - **ST-14.** Ревизии только добавляются. `UPDATE` и `DELETE` по таблице запрещены
   на уровне прав роли приложения (**I-6**).
-- **ST-15.** `snapshot` — полный документ, а не дифф. Дифф считается при чтении:
-  это дороже по диску, но исключает «побитую цепочку патчей».
-- **ST-16.** Ревизия пишется в **той же транзакции**, что и обновление
-  `documents`. Иначе возможен документ без ревизии, то есть без undo.
+- **ST-15.** `snapshot` — **манифест**, а не копия геометрии. Геометрия и
+  статистика сегментов неизменяемы и хранятся один раз в `document_segments`;
+  ревизия ссылается на них по `segment_ids`, а оценки хранит у себя, потому что
+  они зависят от весов конфига. Поэтому история не требует диффов и не ломается
+  при удалении сегмента: старые ревизии продолжают видеть свою геометрию.
+- **ST-16.** Ревизия и новые строки `document_segments` пишутся в **той же
+  транзакции**, что и обновление `documents`. Иначе возможен документ без
+  ревизии, то есть без undo.
 - **ST-17.** `operation` хранит тип и параметры команды, но не свободный текст
   пользователя.
 
-### 2.5. `proposals`
+### 2.6. `proposals`
 
 ```text
 id             text primary key
@@ -155,7 +195,7 @@ cancelled_at   timestamptz
   и сегментов; полная геометрия — в `proposal_skeleton` (**ST-22**). Это не две
   копии геометрии. Применить дважды нельзя, но и «потерять существующее» нечем.
 
-### 2.6. `proposal_skeleton`
+### 2.7. `proposal_skeleton`
 
 ```text
 proposal_id   text primary key references proposals(id) on delete cascade
@@ -177,7 +217,7 @@ seed          bigint not null
   предложений: транзакция сериализуется на документе, старое помечается
   `cancelled_at`, новое вставляется. Полузаменённого каркаса не существует.
 
-### 2.7. `document_events`
+### 2.8. `document_events`
 
 ```text
 id             bigserial primary key
@@ -196,7 +236,7 @@ created_at     timestamptz not null
 - **ST-27.** События нужны для метрик из `01-product.md` §8; событие без
   метрики не пишется (**P-34**).
 
-### 2.8. `idempotency_keys`
+### 2.9. `idempotency_keys`
 
 ```text
 owner_id           text not null
@@ -215,7 +255,7 @@ primary key (owner_id, client_command_id)
 - **ST-29.** Ключи живут 24 часа и удаляются фоновой задачей. Это не история
   документа.
 
-### 2.9. `operations`
+### 2.10. `operations`
 
 ```text
 id             text primary key
@@ -238,8 +278,9 @@ expires_at     timestamptz not null
 ## 3. Транзакции и согласованность
 
 - **ST-32.** Одна команда = одна транзакция: проверка `revision`, изменение
-  `documents`, вставка `document_revisions`, запись события, ключ
-  идемпотентности. Частично применённой команды не существует (**I-11**).
+  `documents`, вставка новых `document_segments`, `document_revisions`, запись
+  события, ключ идемпотентности. Частично применённой команды не существует
+  (**I-11**).
 - **ST-33.** События аналитики обезличиваются: `owner_id` заменяется на
   `anon_<hash>` при удалении пользователя или сессии, `document_id` может стать
   `null`.
