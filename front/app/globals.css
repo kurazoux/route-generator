@@ -182,36 +182,7 @@ input {
   color: var(--text);
 }
 
-/* ------------------------------------------------------------- pills/chips */
-
-.pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 9px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.pill-green {
-  border-color: rgba(124, 240, 196, 0.28);
-  background: rgba(124, 240, 196, 0.1);
-  color: var(--accent);
-}
-
-.pill-warm {
-  border-color: rgba(255, 189, 107, 0.28);
-  background: rgba(255, 189, 107, 0.1);
-  color: var(--warm);
-}
-
-.pill-muted {
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--muted);
-}
+/* ------------------------------------------------------------- chips */
 
 .chip-row {
   display: flex;
@@ -454,39 +425,9 @@ input {
 .filter-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 16px;
   margin: 4px 0 16px;
-}
-
-.filter-tabs {
-  display: inline-flex;
-  gap: 3px;
-  padding: 4px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-}
-
-.filter-tab {
-  padding: 7px 13px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 12.5px;
-  cursor: pointer;
-}
-
-.filter-tab span {
-  margin-left: 5px;
-  color: var(--faint);
-  font-size: 11px;
-}
-
-.filter-tab.is-active {
-  background: var(--surface-3);
-  color: var(--text);
 }
 
 .list-hint {
@@ -515,14 +456,6 @@ input {
 .doc-card:hover {
   transform: translateY(-2px);
   border-color: var(--border-strong);
-}
-
-.doc-card.is-archived {
-  opacity: 0.74;
-}
-
-.doc-card.is-archived:hover {
-  transform: none;
 }
 
 .doc-preview {

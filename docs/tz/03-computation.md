@@ -229,7 +229,7 @@ buildPlan({
 | -------------------------------------------------------------- | --------- | --------- |
 | `addNode`, `moveNode`, `deleteNode`, `deleteSegment`           | ≤ 20 мс   | ≤ 60 мс   |
 | `addRequiredPoint`, `moveRequiredPoint`, `deleteRequiredPoint` | ≤ 10 мс   | ≤ 30 мс   |
-| `setConfig`, `revert`, `archive`                               | ≤ 20 мс   | ≤ 60 мс   |
+| `setConfig`, `revert`                                          | ≤ 20 мс   | ≤ 60 мс   |
 | `export`                                                       | ≤ 50 мс   | ≤ 150 мс  |
 | `propose`                                                      | ≤ 400 мс  | ≤ 1000 мс |
 | `connect`                                                      | ≤ 800 мс  | ≤ 2500 мс |

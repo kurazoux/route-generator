@@ -114,31 +114,31 @@ Authorization: Bearer <токен пользователя>
 
 ## 4. Ресурсы
 
-| Метод    | Путь                                 | Назначение                                      |
-| -------- | ------------------------------------ | ----------------------------------------------- |
-| `POST`   | `/auth/guest`                        | Гостевая сессия                                 |
-| `POST`   | `/auth/register`                     | Регистрация                                     |
-| `POST`   | `/auth/login`                        | Вход                                            |
-| `POST`   | `/auth/logout`                       | Выход                                           |
-| `GET`    | `/auth/me`                           | Текущий владелец и срок сессии                  |
-| `POST`   | `/auth/claim`                        | Перенос гостевых документов в аккаунт           |
-| `GET`    | `/documents`                         | Список документов владельца                     |
-| `POST`   | `/documents`                         | Создать пустой черновик                         |
-| `GET`    | `/documents/{id}`                    | Документ с геометрией, состоянием и статистикой |
-| `PATCH`  | `/documents/{id}`                    | Изменить название                               |
-| `DELETE` | `/documents/{id}`                    | Удалить документ и его историю                  |
-| `POST`   | `/documents/{id}/commands`           | **Единственный** способ изменить маршрут        |
-| `GET`    | `/documents/{id}/revisions`          | История ревизий (сводка)                        |
-| `GET`    | `/documents/{id}/revisions/{number}` | Снимок конкретной ревизии                       |
-| `GET`    | `/documents/{id}/export`             | Экспорт документа                               |
-| `GET`    | `/proposals/{id}`                    | Активное предложение                            |
-| `DELETE` | `/proposals/{id}`                    | Отменить предложение                            |
-| `GET`    | `/proposals/{id}/skeleton`           | Каркас с полной геометрией                      |
-| `GET`    | `/proposals/{id}/skeleton/export`    | Экспорт каркаса до применения                   |
-| `GET`    | `/capabilities`                      | Активности, пресеты, лимиты, константы          |
-| `GET`    | `/operations/{id}`                   | Статус фоновой операции                         |
-| `DELETE` | `/operations/{id}`                   | Отмена фоновой операции                         |
-| `GET`    | `/health`, `/ready`                  | Живость и готовность                            |
+| Метод    | Путь                                 | Назначение                                    |
+| -------- | ------------------------------------ | --------------------------------------------- |
+| `POST`   | `/auth/guest`                        | Гостевая сессия                               |
+| `POST`   | `/auth/register`                     | Регистрация                                   |
+| `POST`   | `/auth/login`                        | Вход                                          |
+| `POST`   | `/auth/logout`                       | Выход                                         |
+| `GET`    | `/auth/me`                           | Текущий владелец и срок сессии                |
+| `POST`   | `/auth/claim`                        | Перенос гостевых документов в аккаунт         |
+| `GET`    | `/documents`                         | Список документов владельца                   |
+| `POST`   | `/documents`                         | Создать пустой документ                       |
+| `GET`    | `/documents/{id}`                    | Документ с геометрией, статистикой и ревизией |
+| `PATCH`  | `/documents/{id}`                    | Изменить название                             |
+| `DELETE` | `/documents/{id}`                    | Удалить документ и его историю                |
+| `POST`   | `/documents/{id}/commands`           | **Единственный** способ изменить маршрут      |
+| `GET`    | `/documents/{id}/revisions`          | История ревизий (сводка)                      |
+| `GET`    | `/documents/{id}/revisions/{number}` | Снимок конкретной ревизии                     |
+| `GET`    | `/documents/{id}/export`             | Экспорт документа                             |
+| `GET`    | `/proposals/{id}`                    | Активное предложение                          |
+| `DELETE` | `/proposals/{id}`                    | Отменить предложение                          |
+| `GET`    | `/proposals/{id}/skeleton`           | Каркас с полной геометрией                    |
+| `GET`    | `/proposals/{id}/skeleton/export`    | Экспорт каркаса до применения                 |
+| `GET`    | `/capabilities`                      | Активности, пресеты, лимиты, константы        |
+| `GET`    | `/operations/{id}`                   | Статус фоновой операции                       |
+| `DELETE` | `/operations/{id}`                   | Отмена фоновой операции                       |
+| `GET`    | `/health`, `/ready`                  | Живость и готовность                          |
 
 - **A-66.** Endpoints интерпретации текста в v1 отсутствуют: AI вне scope
   (**P-60**). Попытка обратиться к `/interpretations` — `404 not_found`, а не
@@ -149,7 +149,7 @@ Authorization: Bearer <токен пользователя>
 ### 5.1. Список
 
 ```http
-GET /api/v1/documents?status=draft&limit=20&cursor=...
+GET /api/v1/documents?limit=20&cursor=...
 ```
 
 ```json
@@ -158,12 +158,10 @@ GET /api/v1/documents?status=draft&limit=20&cursor=...
     {
       "id": "doc_01J...",
       "title": null,
-      "status": "draft",
       "shape": "loop",
       "revision": 4,
       "distanceKm": 11.8,
-      "updatedAt": "2026-12-13T09:30:00Z",
-      "archivedAt": null
+      "updatedAt": "2026-12-13T09:30:00Z"
     }
   ],
   "nextCursor": null
@@ -190,7 +188,6 @@ POST /api/v1/documents
 {
   "id": "doc_01J...",
   "title": null,
-  "status": "draft",
   "revision": 0,
   "config": {
     "activity": "walk",
@@ -223,7 +220,7 @@ POST /api/v1/documents
 
 - **A-26.** Документ создаётся **пустым**: `nodes = []`, `segments = []`,
   `requiredPoints = []`, `startNodeId = null`, `revision = 0` (**P-25**,
-  **I-16**). Это сразу запись в БД, а не локальный черновик.
+  **I-16**). Это сразу запись в БД, а не локальная копия до сохранения.
 - **A-27.** `config` необязателен. Если передан, он валидируется целиком;
   координат в нём нет. Если не передан — применяются значения по умолчанию.
 - **A-28.** `201` возвращает полный документ. Отдельного «сохранения» нет.
@@ -289,7 +286,6 @@ POST /api/v1/documents/{id}/commands
 | `connect`             | `{ fromNodeId, toNodeId, seed? }`      | Предложение `connect`    |
 | `apply`               | `{ proposalId }`                       | Документ, `revision + 1` |
 | `revert`              | `{ toRevision }`                       | Документ, `revision + 1` |
-| `archive`             | `{ archived: true }`                   | Документ, `revision + 1` |
 
 - **A-39.** `addNode` на пустом документе задаёт старт. На непустом добавляет узел
   без сегментов; он становится доступным концом для `connect`.
@@ -454,7 +450,6 @@ POST /documents/doc_01J.../commands
 | `connect_invalid`            | 409  | тот же узел или уже соединённая пара       |
 | `target_reached`             | 409  | цель уже достигнута                        |
 | `confirmation_required`      | 409  | операция удалит сегменты без подтверждения |
-| `document_archived`          | 409  | изменяющая команда над архивом             |
 | `stale_revision`             | 409  | `expectedRevision` устарел                 |
 | `idempotency_conflict`       | 409  | тот же ключ с другим телом                 |
 | `document_empty`             | 409  | экспорт пустого документа                  |

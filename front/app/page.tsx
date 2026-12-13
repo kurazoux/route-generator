@@ -7,9 +7,7 @@ interface DocumentCard {
   id: string;
   title: string;
   meta: string;
-  badge: "черновик" | "архив";
   variant: RouteMapVariant;
-  archived?: boolean;
 }
 
 const DOCUMENTS: DocumentCard[] = [
@@ -17,30 +15,25 @@ const DOCUMENTS: DocumentCard[] = [
     id: "yalta-loop",
     title: "Кольцо в Ялте",
     meta: "7.8 км · кольцо · изменён сегодня, 14:32",
-    badge: "черновик",
     variant: "loop",
   },
   {
     id: "livadia-gaspra",
     title: "Ливадия — Гаспра",
     meta: "12.4 км · линия · изменён вчера, 19:10",
-    badge: "черновик",
     variant: "line",
   },
   {
     id: "new",
     title: "Без названия",
     meta: "маршрута ещё нет · создан 2 дня назад",
-    badge: "черновик",
     variant: "empty",
   },
   {
     id: "morning-run",
     title: "Утренний бег",
     meta: "5.1 км · кольцо · изменён 8 декабря",
-    badge: "архив",
     variant: "loop",
-    archived: true,
   },
 ];
 
@@ -93,31 +86,12 @@ export default function HomePage() {
         </div>
 
         <div className="filter-row">
-          <div className="filter-tabs" role="tablist" aria-label="Фильтр документов">
-            <button
-              className="filter-tab is-active"
-              type="button"
-              role="tab"
-              aria-selected="true"
-            >
-              Все <span>4</span>
-            </button>
-            <button className="filter-tab" type="button" role="tab" aria-selected="false">
-              Черновики <span>3</span>
-            </button>
-            <button className="filter-tab" type="button" role="tab" aria-selected="false">
-              Архив <span>1</span>
-            </button>
-          </div>
           <span className="list-hint">Сначала новые</span>
         </div>
 
         <section className="doc-grid" aria-label="Документы">
           {DOCUMENTS.map((document) => (
-            <article
-              className={`doc-card${document.archived ? " is-archived" : ""}`}
-              key={document.id}
-            >
+            <article className="doc-card" key={document.id}>
               <Link className="doc-preview" href={`/documents/${document.id}`}>
                 <RouteMap variant={document.variant} mini />
                 <span className="doc-open-hint">Открыть</span>
@@ -127,11 +101,6 @@ export default function HomePage() {
                   <Link className="doc-title" href={`/documents/${document.id}`}>
                     {document.title}
                   </Link>
-                  <span
-                    className={`pill ${document.archived ? "pill-muted" : "pill-green"}`}
-                  >
-                    {document.badge}
-                  </span>
                 </div>
                 <p className="doc-meta">{document.meta}</p>
                 <div className="doc-actions">

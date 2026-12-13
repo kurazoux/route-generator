@@ -62,7 +62,6 @@ claimed_at     timestamptz
 ```text
 id                text primary key             -- doc_<ulid>
 owner_id          text not null                -- usr_... | guest_...
-status            text not null                -- draft | archived
 revision          integer not null default 0   -- последняя применённая
 config            jsonb not null               -- RouteConfig целиком
 start_node_id     text                         -- null или id узла
@@ -75,7 +74,6 @@ profile_version   text not null
 title             text
 created_at        timestamptz not null
 updated_at        timestamptz not null
-archived_at       timestamptz
 ```
 
 - **ST-9.** `config` хранится **одним** `jsonb`, а не набором колонок: иначе
@@ -89,7 +87,7 @@ archived_at       timestamptz
   интерфейс хранения при этом не меняется.
 - **ST-13.** Пустой документ хранится так же, как заполненный: `nodes = []`,
   `segments = []`, `required_points = '[]'`, `start_node_id = null`,
-  `revision = 0`. Отдельной таблицы «черновиков» нет.
+  `revision = 0`.
 - **ST-43.** `required_points` — `jsonb`-массив в документе, а не отдельная
   таблица: точек единицы, они меняются вместе с документом и должны попадать в
   ревизию одним снимком (**I-40**).
@@ -102,9 +100,7 @@ archived_at       timestamptz
 
 Индексы:
 
-- `(owner_id, updated_at desc)` — список документов (**A-25**);
-- `(owner_id, status, updated_at desc)` — фильтр по состоянию;
-- `(status, updated_at)` — сборка мусора.
+- `(owner_id, updated_at desc)` — список документов (**A-25**).
 
 ### 2.4. `document_revisions`
 
