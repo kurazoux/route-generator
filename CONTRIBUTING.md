@@ -17,8 +17,8 @@ pnpm install
 pnpm check
 ```
 
-`pnpm check` — это lint, format:check, typecheck, test, build и eval. Он должен
-быть зелёным до пуша. Отдельные шаги:
+`pnpm check` — это lint, format:check, typecheck, test и build. Он должен быть
+зелёным до пуша. Отдельные шаги:
 
 ```bash
 pnpm lint

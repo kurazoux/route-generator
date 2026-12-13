@@ -7,7 +7,7 @@ import { AppModule } from "./app.module";
  * API entrypoint.
  *
  * The app is intentionally thin: controllers validate and delegate, all
- * calculation logic lives in `src/core`.
+ * calculation logic will live in `src/core`.
  */
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);

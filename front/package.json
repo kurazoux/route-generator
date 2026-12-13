@@ -2,7 +2,7 @@
   "name": "@route-gen/front",
   "version": "0.1.0",
   "private": true,
-  "description": "Frontend: landing, map, accessible and detailed modes.",
+  "description": "Frontend: document list, route editor and map.",
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",

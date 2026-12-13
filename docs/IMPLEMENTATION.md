@@ -7,11 +7,12 @@
 
 ## 1. Исходное состояние
 
-- Спецификация v0.3 принята (`docs/tz`, коммит `bf8db28`).
-- Код в `back/` и `front/` — **v0.1**: генератор «выбери из трёх» с
-  `back/src/generation`, `routes`, `presets`, `features`, `enrichment`.
-- Legacy-код не расширяется. Новые модули строятся рядом; старый модуль
-  удаляется в том срезе, который его заменяет.
+- Спецификация v0.3 принята (`docs/tz`).
+- Legacy-код v0.1 удалён из `main` и остаётся в истории Git. В `back/src`
+  остались только `main.ts`, `app.module.ts` и `health/`; во `front/app` —
+  layout и заглушка списка документов.
+- Старые тесты, `back/eval` и golden set v0.1 удалены: они проверяли другую
+  модель. Golden-раннер вернётся в M5.
 - AI и социальные функции в v1 отсутствуют. В коде для них нет ни флага, ни
   «заготовки».
 - Redis не вводится: сессии, предложения и идемпотентность живут в PostgreSQL
@@ -225,8 +226,8 @@ Frontend:
 
 ## 5. Что меняется в CI
 
-Текущий `pnpm check` (lint, format, typecheck, test, build, eval) сохраняется.
-По мере срезов добавляется:
+Текущий `pnpm check` (lint, format, typecheck, test, build) сохраняется. По мере
+срезов добавляется:
 
 1. Property-тесты в общий `pnpm test` (без сети).
 2. Postgres-сервис для contract-тестов M1; миграции накатываются с нуля.
@@ -267,17 +268,20 @@ Frontend:
 - нет `any`, `@ts-ignore` и сетевых вызовов в обычных тестах;
 - поведение при разрыве, пустом документе и недостижимой точке проверено.
 
-## 8. Порядок удаления legacy
+## 8. Состояние legacy
 
-1. M1: новые `core/document`, `application`, `http` живут рядом со старыми.
-2. M2: `back/src/routing` переносится в `infra/brouter` (клиент и парсер можно
-   переиспользовать) или удаляется; удаляются `back/src/routes`,
-   `back/src/presets`, `back/src/features`; `back/eval` заменяется
-   golden-раннером.
-3. M2–M4: старые файлы `back/src/core/*` (`candidate`, `diversify`,
-   `profiles`, `repetition`, `scoring` и соседние) удаляются по мере переноса
-   логики в `core/document`, `core/plan`, `core/coverage`, `core/scoring`.
-4. M3–M4: удаляются `back/src/generation` и `back/src/enrichment`, если их
-   функции не переехали в `core` и `infra`.
-5. Старые документы `docs/*.md` остаются историей с баннером; актуальны только
-   `docs/tz` и этот план.
+Legacy v0.1 удалён из рабочего дерева, а не «спрятан»:
+
+- удалены `back/src/{core,enrichment,features,generation,presets,routes,routing}`;
+- удалены старые тесты `back/test` и golden set `back/eval`;
+- удалены старые экраны и компоненты `front/{components,lib,app/dev}`;
+- `back/eval` вернётся как golden-раннер в M5, а не как копия v0.1.
+
+История доступна через Git: `git show bf8db28:back/src/generation/plans.ts`.
+Возвращать файлы в рабочее дерево не нужно — новая модель строится в
+`core/document`, `core/plan`, `core/coverage`, `core/scoring`.
+
+Пока срез M1 не начат, `back` и `front` остаются минимальными каркасами:
+`/health` и заглушка списка документов. Это осознанно: репозиторий готов к
+коду, но не содержит чужой реализации. Флаг `--passWithNoTests` в пакетах
+временный: он снимается, как только в M1 появляются первые тесты.

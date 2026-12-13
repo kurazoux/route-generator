@@ -1,10 +1,13 @@
 import { Module } from "@nestjs/common";
-import { FeaturesModule } from "./features/features.module";
 import { HealthModule } from "./health/health.module";
-import { PresetsModule } from "./presets/presets.module";
-import { RoutesModule } from "./routes/routes.module";
 
+/**
+ * Root module of the API.
+ *
+ * Product modules are added slice by slice according to
+ * `docs/IMPLEMENTATION.md`: domain/application first, then the HTTP boundary.
+ */
 @Module({
-  imports: [HealthModule, PresetsModule, FeaturesModule, RoutesModule],
+  imports: [HealthModule],
 })
 export class AppModule {}

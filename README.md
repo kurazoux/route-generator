@@ -4,11 +4,11 @@
 результат одноразовой генерации. Пользователь ставит узлы, собирает сегменты
 четырьмя инструментами и в любой момент видит, как маршрут соотносится с целью.
 
-> **Статус.** Спецификация v0.3 принята. Код в `back/` и `front/` — предыдущая
-> версия v0.1 (генератор «выбери из трёх»); он сохраняется как история и
-> заменяется по срезам. Новые модули пишутся по [`docs/tz`](docs/tz/README.md),
-> порядок работ — [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md). Модули
-> `back/src/{generation,routes,presets,features,enrichment}` не расширяются.
+> **Статус.** Спецификация v0.3 принята. Код v0.1 (генератор «выбери из
+> трёх») удалён из `main` и остаётся в истории Git. В репозитории — пустой
+> каркас: NestJS с `/health` и заглушка списка документов. Новые модули пишутся
+> по [`docs/tz`](docs/tz/README.md), порядок работ —
+> [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md).
 
 ## Что это
 
@@ -46,21 +46,16 @@
 
 ## Структура
 
-Текущее дерево (v0.1):
+Текущий каркас:
 
 ```text
 back/                 # NestJS
   src/
-    core/             # чистые расчёты и типы
-    enrichment/       # обогащение OSM
-    generation/       # планы, пайплайн, отбор
-    routing/          # demo и BRouter
-    routes/           # HTTP-граница POST /routes
-    presets/          # профили
-    features/         # словарь признаков
-  test/               # unit-тесты
-  eval/               # golden set v0.1
+    app.module.ts     # только HealthModule
+    main.ts
+    health/           # liveness
 front/                # Next.js
+  app/                # layout и заглушка списка документов
 docs/tz/              # актуальное ТЗ
 infra/                # docker-compose и Dockerfile
 scripts/              # пайплайн данных OSM → граф → тайлы
@@ -70,7 +65,7 @@ data/                 # локальные данные (gitignored)
 Целевое дерево и правило зависимостей — в
 [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) §2. Коротко: `http →
 application → core`, `infra` реализует порты, `core` не знает про Nest, БД и
-сеть.
+сеть. Старый код v0.1 доступен только в истории Git.
 
 ## Быстрый старт
 
@@ -79,7 +74,7 @@ pnpm install
 pnpm check
 ```
 
-`pnpm check` — lint, format:check, typecheck, test, build и eval. Он не требует
+`pnpm check` — lint, format:check, typecheck, test и build. Он не требует
 Postgres и BRouter. Запуск приложений:
 
 ```bash

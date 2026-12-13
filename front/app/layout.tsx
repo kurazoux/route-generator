@@ -5,7 +5,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "route-generator",
   description:
-    "Генератор маршрутов по настроению: скажи, чего хочется, — получи маршрут под себя.",
+    "Студия планирования маршрутов: маршрут — редактируемый документ, а не результат одноразовой генерации.",
 };
 
 export default function RootLayout({
